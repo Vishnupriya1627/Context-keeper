@@ -1,0 +1,12 @@
+# env files
+.env
+client/.env
+
+# node
+node_modules
+
+# docker
+*.log
+
+# build
+dist
