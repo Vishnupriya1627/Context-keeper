@@ -1,36 +1,76 @@
 import fetch from 'node-fetch';
 
-const MODEL = 'models/gemini-flash-latest';
+const MODEL = 'models/gemini-3.6-flash';
 const BASE_URL = `https://generativelanguage.googleapis.com/v1beta/${MODEL}:generateContent`;
 
-const callGemini = async (prompt) => {
-  const response = await fetch(
-    `${BASE_URL}?key=${process.env.GEMINI_API_KEY}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [{ text: prompt }]
-          }
-        ]
-      })
+const callGemini = async (prompt, retries = 2) => {
+  try {
+    if (!process.env.GEMINI_API_KEY) {
+      throw new Error('GEMINI_API_KEY is not defined');
     }
-  );
 
-  const data = await response.json();
+    console.log('Calling Gemini...');
+    console.log('Model:', MODEL);
 
-  if (!response.ok) {
-    console.error('Gemini API error response:', data);
-    throw new Error(`Gemini API error: ${response.status}`);
-  }
+    const response = await fetch(
+      `${BASE_URL}?key=${process.env.GEMINI_API_KEY}`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                {
+                  text: prompt,
+                },
+              ],
+            },
+          ],
+        }),
+      }
+    );
 
-  return (
-    data?.candidates?.[0]?.content?.parts
+    const data = await response.json();
+
+    console.log('Gemini status:', response.status);
+
+    if (!response.ok) {
+      console.error(
+        'Gemini API error:',
+        JSON.stringify(data, null, 2)
+      );
+
+      // Retry temporary server errors
+      if (response.status === 503 && retries > 0) {
+        const delay = (3 - retries) * 1000;
+
+        console.log(
+          `Gemini unavailable. Retrying in ${delay / 1000} seconds...`
+        );
+
+        await new Promise(resolve => setTimeout(resolve, delay));
+
+        return callGemini(prompt, retries - 1);
+      }
+
+      throw new Error(`Gemini API error: ${response.status}`);
+    }
+
+    const text = data?.candidates?.[0]?.content?.parts
       ?.map(p => p.text)
-      .join('') || null
-  );
+      .join('');
+
+    console.log('Gemini response:', text);
+
+    return text || null;
+
+  } catch (error) {
+    console.error('Gemini call failed:', error);
+    throw error;
+  }
 };
 
 /* ===============================
@@ -87,22 +127,60 @@ Respond in 1–2 clear sentences.`;
 ================================ */
 export const answerQuestion = async (question, sessions) => {
   try {
-    const context = sessions.map(s => `
-Session (${new Date(s.createdAt).toLocaleDateString()}):
-Description: ${s.description || ''}
-Notes: ${s.notes || ''}
-Code: ${(s.codeChanges || '').substring(0, 500)}
-`).join('\n\n');
+    const context = sessions
+      .map(
+        (s, index) => `
+Session ${index + 1}
+Date: ${new Date(s.createdAt).toLocaleDateString()}
 
-    const prompt = `Based on these coding sessions, answer the question below.
+What I worked on:
+${s.description || 'N/A'}
 
-Sessions:
+Code changes:
+${s.codeChanges || 'N/A'}
+
+Notes / blockers:
+${s.notes || 'N/A'}
+
+AI Summary:
+${s.summary || 'N/A'}
+`
+      )
+      .join('\n-------------------------\n');
+
+    const prompt = `
+You are ContextKeeper, an AI coding assistant that helps developers remember
+their work and decide what to do next.
+
+You have access to the developer's recent coding sessions.
+
+Your job is to answer the developer's question using the session history below.
+
+IMPORTANT RULES:
+
+1. Use the session history as the primary source of truth.
+2. Never claim that something was done, unfinished, or mentioned unless it is
+   supported by the session data.
+3. Do not invent files, features, code, decisions, blockers, or requirements.
+4. When the developer asks "what should I do next?", analyze the recorded
+   work and identify the most logical next step.
+5. Separate confirmed information from reasonable suggestions.
+6. If you are making an inference, clearly indicate that it is a suggestion
+   rather than something explicitly recorded.
+7. Prioritize blockers and explicitly unfinished work mentioned in the sessions.
+8. If no unfinished work or blocker is recorded, suggest the next logical step
+   based only on the work that is actually recorded.
+9. Explain briefly why you recommend the next step.
+10. Keep the answer practical and concise.
+
+RECENT CODING SESSIONS:
 ${context}
 
-Question:
+DEVELOPER'S QUESTION:
 ${question}
 
-Provide a helpful answer.`;
+Answer the developer's question now.
+`;
 
     return (await callGemini(prompt)) || 'No answer generated';
   } catch (error) {

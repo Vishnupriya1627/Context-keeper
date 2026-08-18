@@ -1,6 +1,15 @@
-import { useState, useEffect } from 'react';
-import { Github, Download, CheckCircle } from 'lucide-react';
-import api from '../services/api';
+import { useState, useEffect } from "react";
+import {
+  Github,
+  Download,
+  CheckCircle,
+  GitBranch,
+  Star,
+  GitFork,
+  RefreshCw,
+  Unplug,
+} from "lucide-react";
+import api from "../services/api";
 
 export default function GitHubIntegration({ user, onUserUpdate }) {
   const [repos, setRepos] = useState([]);
@@ -13,13 +22,26 @@ export default function GitHubIntegration({ user, onUserUpdate }) {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const code = params.get('code');
+    const code = params.get("code");
 
     if (code && !user?.githubAccessToken) {
+      const processedCode = sessionStorage.getItem("github_oauth_code");
+
+      // Prevent the same OAuth code from being processed twice
+      if (processedCode === code) {
+        return;
+      }
+
+      sessionStorage.setItem("github_oauth_code", code);
+
+      // Remove ?code= from the URL immediately
+      window.history.replaceState({}, document.title, window.location.pathname);
+
       handleGitHubCallback(code);
     } else if (user?.githubAccessToken) {
       fetchRepos();
     }
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.githubAccessToken]);
 
@@ -27,14 +49,16 @@ export default function GitHubIntegration({ user, onUserUpdate }) {
     try {
       setLoading(true);
 
-      const response = await api.post('/github/connect', { code });
-      onUserUpdate(response.data.user);
+      const response = await api.post("/github/connect", { code });
 
-      // Remove ?code= from URL
-      window.history.replaceState({}, document.title, window.location.pathname);
+      onUserUpdate(response.data.user);
     } catch (error) {
-      console.error('Error connecting GitHub:', error);
-      alert('Failed to connect GitHub');
+      console.error("Error connecting GitHub:", error);
+
+      // Allow the OAuth code to be retried if the request genuinely failed
+      sessionStorage.removeItem("github_oauth_code");
+
+      alert("Failed to connect GitHub");
     } finally {
       setLoading(false);
     }
@@ -42,7 +66,7 @@ export default function GitHubIntegration({ user, onUserUpdate }) {
 
   const connectGitHub = () => {
     if (!GITHUB_CLIENT_ID || !REDIRECT_URI) {
-      alert('GitHub OAuth configuration missing');
+      alert("GitHub OAuth configuration missing");
       return;
     }
 
@@ -57,21 +81,21 @@ export default function GitHubIntegration({ user, onUserUpdate }) {
 
   const disconnectGitHub = async () => {
     try {
-      const response = await api.post('/github/disconnect');
+      const response = await api.post("/github/disconnect");
       onUserUpdate(response.data.user);
       setRepos([]);
     } catch (error) {
-      console.error('Error disconnecting GitHub:', error);
+      console.error("Error disconnecting GitHub:", error);
     }
   };
 
   const fetchRepos = async () => {
     try {
       setLoading(true);
-      const response = await api.get('/github/repos');
+      const response = await api.get("/github/repos");
       setRepos(response.data);
     } catch (error) {
-      console.error('Error fetching repos:', error);
+      console.error("Error fetching repos:", error);
     } finally {
       setLoading(false);
     }
@@ -81,17 +105,17 @@ export default function GitHubIntegration({ user, onUserUpdate }) {
     try {
       setImporting(repo.id);
 
-      const response = await api.post('/github/import', {
+      const response = await api.post("/github/import", {
         repoName: repo.name,
         owner: repo.owner.login,
       });
 
       alert(
-        `🎉 Successfully imported and AI-analyzed ${response.data.sessionsImported} commits from ${repo.name}!`
+        `🎉 Successfully imported and AI-analyzed ${response.data.sessionsImported} commits from ${repo.name}!`,
       );
     } catch (error) {
-      console.error('Error importing repo:', error);
-      alert('Failed to import repository. Please try again.');
+      console.error("Error importing repo:", error);
+      alert("Failed to import repository. Please try again.");
     } finally {
       setImporting(null);
     }
@@ -101,40 +125,59 @@ export default function GitHubIntegration({ user, onUserUpdate }) {
 
   if (!user?.githubAccessToken) {
     return (
-      <div className="bg-white rounded-xl shadow-md p-8 text-center border border-gray-200">
-        <div className="inline-flex items-center justify-center w-16 h-16 bg-gray-900 rounded-xl mb-4">
-          <Github size={32} className="text-white" />
+      <div className="bg-[#12141F] border border-[#232838] rounded-xl p-8 text-center hover:border-[#343A52] transition-all">
+        {/* GitHub Icon */}
+        <div className="mx-auto mb-5 h-16 w-16 rounded-xl bg-[#1A1D2A] border border-[#2A3044] flex items-center justify-center shadow-[0_0_30px_-15px_rgba(139,92,246,0.5)]">
+          <Github size={32} className="text-[#EDEFF7]" />
         </div>
 
-        <h2 className="text-2xl font-bold mb-2">Connect GitHub</h2>
-        <p className="text-gray-600 mb-6">
-          Import your repositories and commits automatically
+        <h2 className="text-2xl font-semibold text-[#EDEFF7] mb-2">
+          Connect GitHub
+        </h2>
+
+        <p className="text-sm text-[#8A8FA3] max-w-md mx-auto mb-7">
+          Import your repositories and commits automatically into ContextKeeper.
         </p>
 
         <button
           onClick={connectGitHub}
           disabled={loading}
-          className="bg-gray-900 text-white px-6 py-3 rounded-lg hover:bg-gray-800 transition-colors flex items-center gap-2 mx-auto font-medium disabled:opacity-50"
+          className="bg-gradient-to-r from-violet-500 to-cyan-400 text-[#0A0C14] px-6 py-3 rounded-lg hover:opacity-90 transition-all flex items-center gap-2 mx-auto font-semibold disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_0_25px_-8px_rgba(139,92,246,0.7)]"
         >
-          <Github size={20} />
-          {loading ? 'Connecting...' : 'Connect with GitHub'}
+          <Github size={19} />
+
+          {loading ? "Connecting..." : "Connect with GitHub"}
         </button>
+
+        <p className="text-xs text-[#565B70] mt-5">
+          Your repositories will be used to build your coding context.
+        </p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Connected Status */}
-      <div className="bg-white rounded-xl shadow-md p-6 border border-gray-200">
-        <div className="flex items-center justify-between">
+      <div className="bg-[#12141F] border border-[#232838] rounded-xl p-5 hover:border-[#343A52] transition-all">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-3">
-            <CheckCircle className="text-green-600" size={24} />
+            <div className="h-10 w-10 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
+              <CheckCircle className="text-emerald-400" size={20} />
+            </div>
+
             <div>
-              <h3 className="font-semibold text-gray-900">
-                GitHub Connected
-              </h3>
-              <p className="text-sm text-gray-600">
+              <div className="flex items-center gap-2">
+                <h3 className="font-semibold text-[#EDEFF7]">
+                  GitHub Connected
+                </h3>
+
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[10px] uppercase tracking-wider text-emerald-400">
+                  Active
+                </span>
+              </div>
+
+              <p className="text-sm text-[#8A8FA3] mt-0.5">
                 @{user.githubUsername}
               </p>
             </div>
@@ -142,65 +185,121 @@ export default function GitHubIntegration({ user, onUserUpdate }) {
 
           <button
             onClick={disconnectGitHub}
-            className="bg-red-50 text-red-600 px-4 py-2 rounded-lg hover:bg-red-100 transition-colors text-sm font-medium"
+            className="flex items-center justify-center gap-2 bg-red-500/10 border border-red-500/20 text-red-400 px-4 py-2 rounded-lg hover:bg-red-500/15 hover:border-red-500/30 transition-all text-sm font-medium"
           >
+            <Unplug size={15} />
             Disconnect
           </button>
         </div>
       </div>
 
       {/* Repositories */}
-      <div className="bg-white rounded-xl shadow-md p-6 border border-gray-200">
-        <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
-          <Github size={20} />
-          Your Repositories
-        </h3>
+      <div className="bg-[#12141F] border border-[#232838] rounded-xl p-6 hover:border-[#343A52] transition-all">
+        {/* Repository Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+          <div>
+            <h3 className="text-lg font-semibold text-[#EDEFF7] flex items-center gap-2">
+              <Github size={19} />
+              Your Repositories
+            </h3>
 
+            <p className="text-xs text-[#8A8FA3] mt-1">
+              Import repositories to preserve your coding history.
+            </p>
+          </div>
+
+          <button
+            onClick={fetchRepos}
+            disabled={loading}
+            className="self-start sm:self-auto flex items-center gap-2 px-3 py-2 rounded-lg bg-[#1A1D2A] border border-[#2A3044] text-[#8A8FA3] hover:text-[#EDEFF7] hover:bg-[#232838] transition-all text-xs font-medium disabled:opacity-50"
+          >
+            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+            Refresh
+          </button>
+        </div>
+
+        {/* Loading */}
         {loading ? (
-          <div className="text-center py-8">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto" />
+          <div className="flex flex-col items-center justify-center py-12">
+            <div className="h-9 w-9 rounded-full border-2 border-[#232838] border-t-violet-500 border-r-cyan-400 animate-spin" />
+
+            <p className="text-sm text-[#8A8FA3] mt-4 font-mono">
+              Fetching repositories...
+            </p>
           </div>
         ) : repos.length === 0 ? (
-          <p className="text-gray-500 text-center py-8">
-            No repositories found
-          </p>
+          /* Empty */
+          <div className="text-center py-10 bg-[#0A0C14] border border-[#232838] rounded-lg">
+            <div className="mx-auto mb-4 h-12 w-12 rounded-lg bg-[#1A1D2A] border border-[#2A3044] flex items-center justify-center">
+              <GitBranch size={22} className="text-[#8A8FA3]" />
+            </div>
+
+            <p className="text-[#B4B9CC] font-medium">No repositories found</p>
+
+            <p className="text-xs text-[#565B70] mt-1">
+              Your GitHub account doesn't have any accessible repositories.
+            </p>
+          </div>
         ) : (
-          <div className="space-y-3 max-h-96 overflow-y-auto">
+          /* Repository List */
+          <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1">
             {repos.map((repo) => (
               <div
                 key={repo.id}
-                className="flex items-center justify-between p-4 border border-gray-200 rounded-lg hover:border-blue-400 transition-all"
+                className="group flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-[#0A0C14] border border-[#232838] rounded-lg hover:border-[#343A52] hover:bg-[#0D0F18] transition-all"
               >
-                <div className="flex-1">
-                  <h4 className="font-medium text-gray-900">
-                    {repo.name}
-                  </h4>
-                  <p className="text-sm text-gray-600">
-                    {repo.description || 'No description'}
+                {/* Repo Information */}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-1">
+                    <GitBranch size={15} className="text-violet-400 shrink-0" />
+
+                    <h4 className="font-medium text-[#EDEFF7] truncate">
+                      {repo.name}
+                    </h4>
+
+                    {repo.private && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#232838] text-[#8A8FA3]">
+                        Private
+                      </span>
+                    )}
+                  </div>
+
+                  <p className="text-sm text-[#8A8FA3] truncate">
+                    {repo.description || "No description"}
                   </p>
-                  <div className="flex gap-4 mt-2 text-xs text-gray-500">
-                    <span>⭐ {repo.stargazers_count}</span>
-                    <span>🍴 {repo.forks_count}</span>
+
+                  {/* Repository Stats */}
+                  <div className="flex flex-wrap gap-4 mt-3 text-xs text-[#565B70]">
+                    <span className="flex items-center gap-1">
+                      <Star size={12} />
+                      {repo.stargazers_count}
+                    </span>
+
+                    <span className="flex items-center gap-1">
+                      <GitFork size={12} />
+                      {repo.forks_count}
+                    </span>
+
                     <span>
-                      Updated:{' '}
-                      {new Date(repo.updated_at).toLocaleDateString()}
+                      Updated: {new Date(repo.updated_at).toLocaleDateString()}
                     </span>
                   </div>
                 </div>
 
+                {/* Import */}
                 <button
                   onClick={() => importRepo(repo)}
                   disabled={importing === repo.id}
-                  className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2 text-sm font-medium disabled:opacity-50"
+                  className="w-full sm:w-auto bg-gradient-to-r from-violet-500 to-cyan-400 text-[#0A0C14] px-4 py-2.5 rounded-lg hover:opacity-90 transition-all flex items-center justify-center gap-2 text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_0_20px_-10px_rgba(139,92,246,0.7)]"
                 >
                   {importing === repo.id ? (
                     <>
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
+                      <div className="animate-spin rounded-full h-4 w-4 border-2 border-[#0A0C14]/30 border-t-[#0A0C14]" />
                       Importing...
                     </>
                   ) : (
                     <>
-                      <Download size={16} />
+                      <Download size={15} />
                       Import
                     </>
                   )}

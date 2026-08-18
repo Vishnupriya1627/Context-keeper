@@ -15,22 +15,24 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    checkAuth();
-  }, []);
-
   const checkAuth = async () => {
     const token = localStorage.getItem('token');
     if (token) {
       try {
         const response = await authAPI.getProfile();
         setUser(response.data.user);
-      } catch (error) {
+      } catch (e) {
         localStorage.removeItem('token');
       }
     }
     setLoading(false);
   };
+
+  useEffect(() => {
+    checkAuth();
+  }, []);
+
+  
 
   const login = async (email, password) => {
     const response = await authAPI.login({ email, password });
