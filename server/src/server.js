@@ -34,7 +34,10 @@ connectDB();
 
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL,
+    origin: [
+      'http://localhost:5173',
+      'https://context-keeper-ten.vercel.app',
+    ],
     credentials: true,
   })
 );
