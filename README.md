@@ -3,7 +3,7 @@
 A Dockerized full-stack app that analyzes GitHub repositories and commit history to auto-generate and maintain versioned "developer context" — so onboarding a new contributor or picking a project back up after months away doesn't mean re-reading the whole codebase from scratch.
 
 **Live Demo:** https://context-keeper-ten.vercel.app/
-**GitHub:** [Add your repo link here]
+
 **Stack:** React.js, Node.js, Socket.IO, MongoDB, Tailwind CSS, Docker, Nginx, Hugging Face Transformers
 
 # Preview
