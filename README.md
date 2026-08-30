@@ -6,9 +6,13 @@ A Dockerized full-stack app that analyzes GitHub repositories and commit history
 **GitHub:** [Add your repo link here]
 **Stack:** React.js, Node.js, Socket.IO, MongoDB, Tailwind CSS, Docker, Nginx, Hugging Face Transformers
 
-##**Preview**
+# Preview
+
+**GitHub Connection Page:**
 
 ![GitHub Connection Page](./contextKeeper_github_connection_page.png)
+
+**Github Commits and Chatbot Page:**
 
 ![Sessions Page](./contextKeeper_sessions_page.png)
 
