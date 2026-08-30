@@ -43,26 +43,44 @@ flowchart TD
 
     GH[(GitHub Repo<br/>+ Commit History)]
 
-    UI -->|Login| OAuth
+    UI -->|Login + connect repo| OAuth
     OAuth -->|Secure token exchange| API
-    UI -->|Connect repo| API
     API -->|Fetch repo & commits| GH
     API --> Analyzer
-    Analyzer -->|Send content| HF
-    HF -->|Context summary| Analyzer
+    Analyzer <-->|Analyze content / context summary| HF
     Analyzer --> VersionCtrl
-    VersionCtrl -->|Store version, diff| Mongo
+    VersionCtrl -->|Store version + diff| Mongo
     VersionCtrl -->|New context ready| WS_Server
     WS_Server -.->|Live push| WS_Client
-    WS_Client -.-> UI
-    Mongo -->|Read history/diffs| API
+    Mongo -->|Serve history/diffs| API
     API -->|Serve data| UI
-
     Docker --> Nginx
     Nginx -->|Serves| Client
     Nginx -->|Reverse proxy| Backend
-```
 
+    classDef client fill:#E6F1FB,stroke:#185FA5,color:#0C447C
+    classDef auth fill:#FAEEDA,stroke:#854F0B,color:#633806
+    classDef backend fill:#E1F5EE,stroke:#0F6E56,color:#085041
+    classDef ai fill:#EEEDFE,stroke:#534AB7,color:#3C3489
+    classDef data fill:#FAECE7,stroke:#993C1D,color:#712B13
+    classDef infra fill:#F1EFE8,stroke:#5F5E5A,color:#444441
+    classDef ext fill:#FBEAF0,stroke:#993556,color:#72243E
+
+    class UI,WS_Client client
+    class OAuth auth
+    class API,WS_Server,Analyzer,VersionCtrl backend
+    class HF ai
+    class Mongo data
+    class Docker,Nginx infra
+    class GH ext
+
+    style Client fill:#E6F1FB33,stroke:#185FA5
+    style Auth fill:#FAEEDA33,stroke:#854F0B
+    style Backend fill:#E1F5EE33,stroke:#0F6E56
+    style AI fill:#EEEDFE33,stroke:#534AB7
+    style Data fill:#FAECE733,stroke:#993C1D
+    style Infra fill:#F1EFE833,stroke:#5F5E5A
+```
 **Flow summary:**
 1. User authenticates via **GitHub OAuth 2.0** — no credentials stored client-side.
 2. Backend pulls the connected repo's structure and commit history from GitHub.
